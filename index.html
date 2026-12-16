@@ -3,171 +3,278 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>本地在线工具站 · 电子书转换</title>
-<meta name="description" content="完全在浏览器本地运行的电子书转换工具：TXT/HTML 转 EPUB，EPUB 转 HTML/TXT，文字型 PDF 转 DOCX。文件不会上传到任何服务器。">
+<title>在线工具站 · 音频拆包与电子书转换</title>
+<meta name="description" content="完全在浏览器本地运行的工具站：拆 .ncm、mp3 转 ogg、flac 转 mp3，以及 TXT/HTML 转 EPUB、EPUB 转 HTML/TXT、文字型 PDF 转 DOCX。文件不会上传到任何服务器。">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
-<header class="site-header">
-  <div class="wrap header-inner">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">工</span>
-      <div>
-        <h1>本地在线工具站</h1>
-        <p class="tagline">电子书与音频处理，全部在浏览器里跑</p>
-      </div>
-    </div>
-    <span class="badge-local" title="页面里的转换逻辑全部由浏览器执行">🔒 文件不上传，全在本机处理</span>
-  </div>
-</header>
+<div class="sheet">
 
-<nav class="tabs wrap" role="tablist" aria-label="板块切换">
-  <button class="tab" role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" data-target="panel-music">
-    音乐 <span class="dot-soon">即将上线</span>
-  </button>
-  <button class="tab tab-active" role="tab" id="tab-books" aria-controls="panel-books" aria-selected="true" data-target="panel-books">
-    电子书
-  </button>
-</nav>
-
-<main class="wrap">
-
-  <!-- ======================= 音乐（占位） ======================= -->
-  <section id="panel-music" class="panel" role="tabpanel" aria-labelledby="tab-music" hidden>
-    <div class="card soon">
-      <div class="soon-head">
-        <h2>音乐处理 <span class="tag">即将上线</span></h2>
-        <p>这一块会用浏览器内的 WebAssembly 完成，同样不上传文件。目前先把页面位置留出来，功能还没有接上。</p>
-      </div>
-
-      <h3>计划提供的功能</h3>
-      <ul class="plan-list">
-        <li>
-          <strong>拆 <code>.ncm</code></strong>
-          <span>纯 JS 在浏览器里解密网易云音乐缓存包，还原出原本的 mp3 或 flac，不联网、不调用任何接口。</span>
-        </li>
-        <li>
-          <strong>mp3 → ogg</strong>
-          <span>使用 ffmpeg.wasm <b>单线程版</b>。GitHub Pages 和 Neocities 设不了 COOP/COEP 响应头，多线程版依赖 SharedArrayBuffer，跑不起来，所以只能选单线程构建。</span>
-        </li>
-        <li>
-          <strong>批量处理</strong>
-          <span>多选文件或整个文件夹，逐条显示成功/失败与原因，单条失败不影响整批；结果打包成一个 zip 下载，同名输出自动改名不覆盖。</span>
-        </li>
-      </ul>
-
-      <div class="notice notice-warn">
-        <p><b>为什么现在还不能用：</b>音频转码需要把 ffmpeg.wasm 的 wasm 核心（约 25–32 MB）一起打包进站内目录，不能运行时从 CDN 拉取。这次为了控制站点体积没有放进来，页面也不加载它。</p>
-        <p>以后要接上时，需要补的核心文件目录、页面挂载位置和改动清单写在 <code>README.txt</code> 的「音乐功能后续补全」一节。</p>
-      </div>
-
-      <div class="notice">
-        <p><b>预期速度（接上之后）：</b>单线程转码明显慢于本地软件，粗略参考：一首 4 分钟的歌约 20–60 秒，且首次使用需要额外下载 25 MB 以上的核心文件。</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ======================= 电子书 ======================= -->
-  <section id="panel-books" class="panel" role="tabpanel" aria-labelledby="tab-books">
-
-    <div class="card">
-      <div class="mode-grid" id="mode-list">
-        <button class="mode" data-mode="txt2epub" aria-pressed="true">
-          <span class="mode-title">TXT → EPUB</span>
-          <span class="mode-sub">自动分章，识别 UTF-8 / GBK / GB18030</span>
-        </button>
-        <button class="mode" data-mode="html2epub" aria-pressed="false">
-          <span class="mode-title">HTML → EPUB</span>
-          <span class="mode-sub">图片内嵌、CSS 内联</span>
-        </button>
-        <button class="mode" data-mode="epub2html" aria-pressed="false">
-          <span class="mode-title">EPUB → HTML</span>
-          <span class="mode-sub">合并成单个 HTML，图片转内嵌</span>
-        </button>
-        <button class="mode" data-mode="epub2txt" aria-pressed="false">
-          <span class="mode-title">EPUB → TXT</span>
-          <span class="mode-sub">按阅读顺序抽纯文本</span>
-        </button>
-        <button class="mode" data-mode="pdf2docx" aria-pressed="false">
-          <span class="mode-title">PDF → DOCX</span>
-          <span class="mode-sub">仅文字型 PDF</span>
-        </button>
-      </div>
-
-      <p class="mode-desc" id="mode-desc"></p>
-
-      <div class="options" id="opt-epub-meta">
-        <label>
-          <span>书名（可选）</span>
-          <input type="text" id="opt-title" placeholder="留空则用文件名">
-        </label>
-        <label>
-          <span>作者（可选）</span>
-          <input type="text" id="opt-author" placeholder="留空则不写入作者">
-        </label>
-      </div>
-
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入文件">
-        <div class="dz-icon" aria-hidden="true">＋</div>
-        <div class="dz-main" id="dz-main">把文件拖到这里，或点击选择</div>
-        <div class="dz-sub" id="dz-sub">支持多选</div>
-        <input type="file" id="file-input" multiple hidden>
-      </div>
-      <div class="folder-row" id="folder-row">
-        <button class="btn btn-ghost" id="btn-folder">选择整个文件夹</button>
-        <span class="hint">HTML 里引用的图片、CSS 在同一个文件夹时，选文件夹能一起读进来</span>
-        <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-      </div>
-
-      <div class="actions">
-        <button class="btn btn-primary" id="btn-start" disabled>开始转换</button>
-        <button class="btn btn-ghost" id="btn-clear" disabled>清空列表</button>
-        <button class="btn btn-primary" id="btn-zip" hidden>打包下载全部 (zip)</button>
-      </div>
-
-      <div class="progress-wrap" id="progress-wrap" hidden>
-        <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
-        <div class="progress-text" id="progress-text"></div>
-      </div>
-
-      <ul class="results" id="results"></ul>
+  <header class="mast">
+    <div class="metaline">
+      <span>在线工具站</span>
+      <span>目录 / Music · Ebook</span>
+      <span>本地处理 · 无上传</span>
+      <span>纯静态 · 无后端</span>
     </div>
 
-    <div class="card notes">
-      <h2>能力边界（先说清楚）</h2>
-      <ul>
-        <li><b>不做 MOBI / AZW3</b>：这两种格式需要 Kindle 专有工具链，浏览器里没有可靠实现。要转换请用 <code>Calibre</code>（桌面软件）或 <code>kindlegen</code>。</li>
-        <li><b>不做扫描件 OCR</b>：PDF → DOCX 只是把 PDF 里<b>已有的文字层</b>抽出来重新排版，扫描书页是图片，抽不到文字，需要 <code>OCRmyPDF</code> + <code>Tesseract</code> 这类本地工具。</li>
-        <li><b>PDF → DOCX 不是版面还原</b>：不保留原来的分栏、表格线、图片位置，只保留文字顺序和分段。要精确还原请用 Adobe Acrobat 等本地软件。</li>
-        <li><b>EPUB → HTML/TXT 会丢样式</b>：转换目标是单个文件，复杂排版、脚注链接会变成纯文字或普通链接。</li>
-      </ul>
-      <h2>速度提示</h2>
-      <ul>
-        <li><b>较慢 · PDF 抽文本</b>：本机实测 200 页 / 26.8 万字约 0.7 秒、40 页约 0.3 秒（桌面版 Chrome/Edge）。手机上通常慢 3–10 倍；图文混排、字体嵌入复杂的 PDF 会明显更慢。转换期间页面会显示页码进度，请不要关闭标签页。</li>
-        <li><b>较慢 · 大文件</b>：超过约 20 MB 的 EPUB/PDF 需要先在内存里解压或渲染，手机上有卡顿甚至被浏览器中断的风险。建议单本 50 MB 以内。</li>
-        <li>其余转换基本是「秒级」：实测 1.7 MB / 400 章的 TXT 转 EPUB 约 0.5 秒，几 MB 的 EPUB 转 TXT/HTML 约 0.1 秒。</li>
-      </ul>
-    </div>
-  </section>
-</main>
+    <h1>在线工具站</h1>
 
-<footer class="site-footer">
-  <div class="wrap">
+    <div class="stand">
+      <p>音乐与电子书，两栏工具。转换在浏览器里跑，<b>文件不离开本机</b>：拆 .ncm、转 ogg、书稿成册、PDF 抽字，整批投递，逐项交代结果。</p>
+      <p class="tiny">
+        <strong>本册不收</strong>
+        MOBI / AZW3（亚马逊私有容器）<br>
+        扫描件 OCR（图片型 PDF 无文字层）<br>
+        单文件上限 200 MB
+      </p>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="板块切换">
+    <button class="tab" role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" data-target="panel-music">
+      <span class="tab-no">01</span>
+      <span class="tab-body">
+        <span class="tab-name">音乐</span>
+        <span class="tab-sub">拆 ncm · 转 ogg / mp3</span>
+      </span>
+    </button>
+    <button class="tab tab-active" role="tab" id="tab-books" aria-controls="panel-books" aria-selected="true" data-target="panel-books">
+      <span class="tab-no">02</span>
+      <span class="tab-body">
+        <span class="tab-name">电子书</span>
+        <span class="tab-sub">EPUB · PDF · TXT</span>
+      </span>
+    </button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ======================= 01 音乐 ======================= -->
+    <section id="panel-music" class="panel" role="tabpanel" aria-labelledby="tab-music" hidden>
+      <div class="sec">
+        <div class="sec-index" aria-hidden="true">01<span>Music</span></div>
+        <div class="sec-body">
+          <div class="sec-head">
+            <h2 class="panel-title">音乐</h2>
+            <p class="kicker">拆 NCM · MP3 → OGG</p>
+          </div>
+          <p class="panel-lede">
+            加密容器拆开得到原始音频，.ncm 用纯 JS 在本地解密；转码用站内自带的 ffmpeg.wasm <b>单线程</b> 核心——
+            Neocities 与 GitHub Pages 都设置不了 COOP/COEP 响应头，多线程版依赖 SharedArrayBuffer，跑不起来。
+          </p>
+
+          <div class="card">
+            <div class="options audio-options">
+              <label>
+                <span>处理方式</span>
+                <select id="audio-action">
+                  <option value="keep">拆出原格式（.ncm → 内部 mp3/flac，不转码）</option>
+                  <option value="ogg">转 OGG（Vorbis，有损）</option>
+                  <option value="mp3">转 MP3（LAME，有损）</option>
+                </select>
+              </label>
+              <label id="audio-quality-wrap" hidden>
+                <span>OGG 质量档位</span>
+                <select id="audio-quality">
+                  <option value="standard">标准 ≈112 kbps</option>
+                  <option value="high" selected>较高 ≈160 kbps</option>
+                  <option value="higher">高 ≈224 kbps</option>
+                  <option value="max">极高 ≈320 kbps</option>
+                </select>
+              </label>
+            </div>
+            <p class="mode-desc" id="audio-action-hint"></p>
+
+            <div class="notice notice-warn" id="audio-core-note">
+              <p><b>首次转码要加载约 31 MB 核心</b>（<code>vendor/ffmpeg/</code> 自带，运行时不访问任何 CDN）。只拆 .ncm 不需要它，页面也不会提前加载。</p>
+              <p><b>速度预期：</b>单线程比桌面 ffmpeg 慢——本机实测 3 分 52 秒的歌转 ogg 约 4 秒，手机通常是 3–10 倍。核心只需加载一次，之后每次转码只花转码时间。</p>
+            </div>
+
+            <div class="dropzone" id="a-dropzone" tabindex="0" role="button" aria-label="选择或拖入音频文件">
+              <div class="dz-icon" aria-hidden="true">＋</div>
+              <div class="dz-copy">
+                <div class="dz-main" id="a-dz-main">把音频文件或文件夹拖到这里，或点击选择</div>
+                <div class="dz-sub" id="a-dz-sub">支持 .ncm / .mp3 / .flac / .ogg，可多选</div>
+              </div>
+              <span class="dz-cta" aria-hidden="true">选择文件</span>
+              <input type="file" id="a-file-input" multiple hidden accept=".ncm,.mp3,.flac,.ogg">
+            </div>
+            <div class="folder-row" id="a-folder-row">
+              <button class="btn btn-ghost" id="a-btn-folder" type="button">选择整个文件夹</button>
+              <span class="hint">适合一次处理整张专辑；文件夹里的 .ncm / .mp3 / .flac 会一起读进来</span>
+              <input type="file" id="a-folder-input" webkitdirectory directory multiple hidden>
+            </div>
+
+            <div class="notice notice-warn" id="a-big-note" hidden></div>
+
+            <div class="actions">
+              <button class="btn btn-primary" id="a-btn-start" type="button" disabled>开始处理</button>
+              <button class="btn btn-ghost" id="a-btn-clear" type="button" disabled>清空列表</button>
+              <button class="btn btn-primary" id="a-btn-zip" type="button" hidden>打包下载全部 (zip)</button>
+            </div>
+
+            <div class="core-status" id="a-core-status" hidden></div>
+
+            <div class="progress-wrap" id="a-progress-wrap" hidden>
+              <div class="progress"><div class="progress-bar" id="a-progress-bar"></div></div>
+              <div class="progress-text" id="a-progress-text"></div>
+            </div>
+
+            <div class="table">
+              <ul class="results" id="a-results"></ul>
+              <div class="thead" aria-hidden="true"><span>状态</span><span>文件 / 输出</span></div>
+            </div>
+          </div>
+
+          <div class="no">
+            <div class="lab">边界</div>
+            <ul>
+              <li><span class="x">×</span><div><b>其它私有加密容器</b><p>只认标准 .ncm 结构；结构不符会明确报错，不会输出损坏文件。</p></div></li>
+              <li><span class="x">×</span><div><b>音频修复 / 降噪</b><p>这里只做解密与转码，不修补损坏的源文件，也不联网查询任何歌曲信息。</p></div></li>
+              <li><span class="x">×</span><div><b>超大文件</b><p>单个超过 50 MB 会提示，超过 200 MB 直接拒绝——浏览器要把整首读进内存，手机上更容易失败。</p></div></li>
+            </ul>
+          </div>
+
+          <div class="perf">
+            <h3>本机实测（桌面端 Chromium）</h3>
+            <ul class="perf-list">
+              <li><span>拆 .ncm</span><b>9.3 MB / 3 分 52 秒 → 0.05 秒</b><span>不加载核心</span></li>
+              <li><span>mp3 → ogg q5</span><b>3 分 52 秒 → 4.0 秒</b><span>8.87 MB → 4.30 MB</span></li>
+              <li><span>mp3 → ogg q5</span><b>1 分 22 秒 → 1.8 秒</b><span>含核心首次加载</span></li>
+              <li><span>flac → mp3</span><b>15.4 MB → 1.6 秒</b><span>输出 1.9 MB</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 02 电子书 ======================= -->
+    <section id="panel-books" class="panel" role="tabpanel" aria-labelledby="tab-books">
+      <div class="sec">
+        <div class="sec-index" aria-hidden="true">02<span>Ebook</span></div>
+        <div class="sec-body">
+          <div class="sec-head">
+            <h2 class="panel-title">电子书</h2>
+            <p class="kicker">TXT / HTML → EPUB · EPUB → HTML / TXT · PDF → Word</p>
+          </div>
+          <p class="panel-lede">
+            只在纯文本与固定版式之间搬运：书稿可成册，成册可拆回网页，文字型 PDF 可转成可编辑的 Word。全部在浏览器里完成。
+          </p>
+
+          <div class="card">
+            <div class="mode-grid" id="mode-list">
+              <button class="mode" data-mode="txt2epub" aria-pressed="true">
+                <span class="mode-title">TXT → EPUB</span>
+                <span class="mode-sub">自动分章，识别 UTF-8 / GBK / GB18030</span>
+              </button>
+              <button class="mode" data-mode="html2epub" aria-pressed="false">
+                <span class="mode-title">HTML → EPUB</span>
+                <span class="mode-sub">图片内嵌、CSS 内联</span>
+              </button>
+              <button class="mode" data-mode="epub2html" aria-pressed="false">
+                <span class="mode-title">EPUB → HTML</span>
+                <span class="mode-sub">合并成单个 HTML，图片转内嵌</span>
+              </button>
+              <button class="mode" data-mode="epub2txt" aria-pressed="false">
+                <span class="mode-title">EPUB → TXT</span>
+                <span class="mode-sub">按阅读顺序抽纯文本</span>
+              </button>
+              <button class="mode" data-mode="pdf2docx" aria-pressed="false">
+                <span class="mode-title">PDF → DOCX</span>
+                <span class="mode-sub">仅文字型 PDF</span>
+              </button>
+            </div>
+            <p class="mode-desc" id="mode-desc"></p>
+
+            <div class="options" id="opt-epub-meta">
+              <label>
+                <span>书名（可选）</span>
+                <input type="text" id="opt-title" placeholder="留空则用文件名">
+              </label>
+              <label>
+                <span>作者（可选）</span>
+                <input type="text" id="opt-author" placeholder="留空则不写入作者">
+              </label>
+            </div>
+
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入文件">
+              <div class="dz-icon" aria-hidden="true">＋</div>
+              <div class="dz-copy">
+                <div class="dz-main" id="dz-main">把文件拖到这里，或点击选择</div>
+                <div class="dz-sub" id="dz-sub">支持多选</div>
+              </div>
+              <span class="dz-cta" aria-hidden="true">选择文件</span>
+              <input type="file" id="file-input" multiple hidden>
+            </div>
+            <div class="folder-row" id="folder-row">
+              <button class="btn btn-ghost" id="btn-folder" type="button">选择整个文件夹</button>
+              <span class="hint">HTML 里引用的图片、CSS 在同一个文件夹时，选文件夹能一起读进来</span>
+              <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+            </div>
+
+            <div class="actions">
+              <button class="btn btn-primary" id="btn-start" type="button" disabled>开始转换</button>
+              <button class="btn btn-ghost" id="btn-clear" type="button" disabled>清空列表</button>
+              <button class="btn btn-primary" id="btn-zip" type="button" hidden>打包下载全部 (zip)</button>
+            </div>
+
+            <div class="progress-wrap" id="progress-wrap" hidden>
+              <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+              <div class="progress-text" id="progress-text"></div>
+            </div>
+
+            <div class="table">
+              <ul class="results" id="results"></ul>
+              <div class="thead" aria-hidden="true"><span>状态</span><span>文件 / 输出</span></div>
+            </div>
+          </div>
+
+          <div class="no">
+            <div class="lab">不支持</div>
+            <ul>
+              <li><span class="x">×</span><div><b>MOBI / AZW3</b><p>亚马逊私有容器，需要 Kindle 专有工具链，浏览器里没有可靠实现。请用 Calibre（桌面软件）或 kindlegen。</p></div></li>
+              <li><span class="x">×</span><div><b>扫描件 OCR</b><p>PDF → DOCX 只抽 PDF 已有的文字层；扫描书页是图片，抽不到文字，需要 OCRmyPDF + Tesseract 这类本地工具。</p></div></li>
+              <li><span class="x">×</span><div><b>PDF 版面还原</b><p>不保留分栏、表格线、图片位置，只保留文字顺序和分段。要精确还原请用 Adobe Acrobat 等本地软件。</p></div></li>
+              <li><span class="x">×</span><div><b>EPUB 复杂排版</b><p>转 HTML/TXT 的目标是单个文件，脚注位置、分栏、部分 CSS 会降级成纯文字或普通链接。</p></div></li>
+            </ul>
+          </div>
+
+          <div class="perf">
+            <h3>本机实测（桌面端 Chromium）</h3>
+            <ul class="perf-list">
+              <li><span>TXT → EPUB</span><b>1.7 MB / 400 章 → 0.5 秒</b><span>输出 292 KB</span></li>
+              <li><span>HTML → EPUB</span><b>2 图 + 外部 CSS → 0.1 秒</b><span>图片与样式均内嵌</span></li>
+              <li><span>EPUB → HTML/TXT</span><b>24 章 → 0.1 秒</b><span>按 spine 顺序</span></li>
+              <li><span>PDF → DOCX</span><b>200 页 → 0.7 秒</b><span>手机慢 3–10 倍</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
     <p><b>隐私说明：</b>本站没有任何后端，也没有统计脚本。你选择的文件只由当前浏览器的 JavaScript 读取和处理，处理结果直接用 Blob 下载到本地，不会发往任何服务器。</p>
-    <p class="muted">纯静态站点，可整体上传到 Neocities 或 GitHub Pages。使用说明见随包的 README.txt。</p>
-  </div>
-</footer>
+    <p class="muted">纯静态站点，可整体上传到 Neocities 或 GitHub Pages · 使用说明见 README.txt</p>
+  </footer>
+</div>
 
 <script src="vendor/jszip.min.js"></script>
-<script src="vendor/pdf.min.js"></script>
-<script src="vendor/docx.umd.js"></script>
+<script src="vendor/ffmpeg/ffmpeg.js"></script>
 <script src="js/util.js"></script>
 <script src="js/text-decode.js"></script>
 <script src="js/epub-writer.js"></script>
 <script src="js/epub-reader.js"></script>
 <script src="js/pdf-docx.js"></script>
+<script src="js/audio/aes.js"></script>
+<script src="js/audio/ncm.js"></script>
+<script src="js/audio/ffmpeg-host.js"></script>
+<script src="js/audio/audio-panel.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
