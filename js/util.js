@@ -123,12 +123,17 @@
     return map[(mime || '').toLowerCase()] || 'png';
   }
 
-  /* 打包一组 {name, blob} 为 zip */
-  async function makeZip(items) {
+  /* 打包一组 {name, blob} 为 zip；音频转码结果建议传 {compression:'STORE'}（已压缩过，省 CPU） */
+  async function makeZip(items, opts) {
     if (typeof JSZip === 'undefined') throw new Error('zip 组件缺失，请确认 vendor/jszip.min.js 存在');
+    opts = opts || {};
     var zip = new JSZip();
     items.forEach(function (it) { zip.file(it.name, it.blob); });
-    return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    return zip.generateAsync({
+      type: 'blob',
+      compression: opts.compression || 'DEFLATE',
+      compressionOptions: { level: opts.level || 6 }
+    });
   }
 
   function makeId() {

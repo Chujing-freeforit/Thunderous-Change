@@ -6,6 +6,38 @@
 
   var CMAP_URL = 'vendor/cmaps/';
   var configured = false;
+  var libsPromise = null;
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('无法加载 ' + src + '（文件缺失？）')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* pdf.js 与 docx 都只在用到 PDF→DOCX 时才加载，避免拖慢首屏 */
+  function ensureLibs(onStatus) {
+    if (libsPromise) return libsPromise;
+    libsPromise = (async function () {
+      if (!global.pdfjsLib) {
+        if (onStatus) onStatus('正在加载 pdf.js（约 1.5 MB）');
+        await loadScript('vendor/pdf.min.js');
+      }
+      if (!global.docx) {
+        if (onStatus) onStatus('正在加载 docx 生成库（约 0.7 MB）');
+        await loadScript('vendor/docx.umd.js');
+      }
+      configureWorker();
+    })().catch(function (e) {
+      libsPromise = null;
+      throw e;
+    });
+    return libsPromise;
+  }
 
   function configureWorker() {
     if (configured) return;
@@ -110,7 +142,9 @@
   }
 
   async function extract(file, opts) {
-    configureWorker();
+    await ensureLibs(function (msg) {
+      if (opts && opts.onProgress) opts.onProgress(0.02, msg);
+    });
     opts = opts || {};
     var buffer = await global.Util.readBuffer(file);
     var params = {
