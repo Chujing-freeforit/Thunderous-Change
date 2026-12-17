@@ -16,11 +16,11 @@
     quality: 'high'
   };
   var el = {};
-  var coreStatus = { loaded: false, loading: false, loadedBytes: 0, totalBytes: 0, error: null };
+  var coreStatus = { loaded: false, loading: false, source: null, loadedBytes: 0, totalBytes: 0, error: null };
 
   var ACTION_HINT = {
     keep: '只解开 .ncm 的封装，得到里面原本的 mp3/flac，不重新编码，速度最快，也不需要加载转码核心。',
-    ogg: '用 libvorbis 重新编码成 .ogg（有损）。首次使用需要加载约 31 MB 核心，单线程比桌面工具慢很多。',
+    ogg: '用 libvorbis 重新编码成 .ogg（有损）。首次使用需要加载约 9.8 MB 核心（解压后约 31 MB），单线程比桌面工具慢很多。',
     mp3: '用 LAME VBR q2（约 190 kbps）重新编码成 .mp3（有损，适合把 flac 变成通用格式）；本来就是 mp3 的文件会原样输出，不重复压缩。'
   };
 
@@ -33,6 +33,10 @@
 
   /* ---------------- 界面 ---------------- */
 
+  function sourceLabel(s) {
+    return s === 'cdn' ? 'CDN（jsDelivr）' : '站内';
+  }
+
   function renderCoreStatus() {
     if (!el.coreStatus) return;
     if (coreStatus.loading) {
@@ -40,7 +44,7 @@
       var total = coreStatus.totalBytes || 0;
       var pct = total ? Math.min(100, (coreStatus.loadedBytes / total) * 100) : 0;
       el.coreStatus.innerHTML =
-        '<div class="core-text">正在加载转码核心：' +
+        '<div class="core-text">正在从' + sourceLabel(coreStatus.source) + '加载转码核心：' +
         (coreStatus.loadedBytes / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB' +
         '（' + pct.toFixed(0) + '%）· 只需要加载一次</div>' +
         '<div class="progress"><div class="progress-bar" style="width:' + pct.toFixed(1) + '%"></div></div>';
@@ -53,7 +57,8 @@
     }
     if (coreStatus.loaded) {
       el.coreStatus.hidden = false;
-      el.coreStatus.innerHTML = '<div class="core-text core-ok">转码核心已就绪（单线程 ffmpeg.wasm，站内加载）</div>';
+      el.coreStatus.innerHTML = '<div class="core-text core-ok">转码核心已就绪（单线程 ffmpeg.wasm · ' +
+        sourceLabel(coreStatus.source) + '）</div>';
       return;
     }
     el.coreStatus.hidden = true;
