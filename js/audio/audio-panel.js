@@ -19,9 +19,9 @@
   var coreStatus = { loaded: false, loading: false, source: null, loadedBytes: 0, totalBytes: 0, error: null };
 
   var ACTION_HINT = {
-    keep: '只解开 .ncm 的封装，得到里面原本的 mp3/flac，不重新编码，速度最快，也不需要加载转码核心。',
-    ogg: '用 libvorbis 重新编码成 .ogg（有损）。首次使用需要加载约 9.8 MB 核心（解压后约 31 MB），单线程比桌面工具慢很多。',
-    mp3: '用 LAME VBR q2（约 190 kbps）重新编码成 .mp3（有损，适合把 flac 变成通用格式）；本来就是 mp3 的文件会原样输出，不重复压缩。'
+    keep: '',
+    ogg: '',
+    mp3: ''
   };
 
   function extOf(name) { return U.extName(name); }
