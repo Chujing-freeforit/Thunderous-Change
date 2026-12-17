@@ -51,25 +51,27 @@ JavaScript / WebAssembly 完成，文件不会上传到服务器（页面里也�
       ffmpeg-host.js       ffmpeg.wasm 单线程核心的懒加载与转码封装
       audio-panel.js       音乐板块交互：处理方式、质量档位、队列、进度、zip
   vendor/                 全部第三方库，站内自带，不走 CDN
+                          （唯一例外：转码核心的 CDN 兜底，见第七节）
     jszip.min.js           95 KB   ZIP 读写（EPUB 与 zip 打包）
     docx.umd.js            725 KB  生成 .docx（仅在 PDF→DOCX 时加载）
     pdf.min.js             368 KB  pdf.js 主库（仅在 PDF→DOCX 时加载）
     pdf.worker.min.js      1.1 MB  pdf.js 的 Web Worker（同上下载）
     cmaps/                 145 KB  pdf.js 的日中韩字符映射表（29 个 .bcmap）
-    ffmpeg/                30.76 MB  ffmpeg.wasm 单线程核心
+    ffmpeg/                9.87 MB  ffmpeg.wasm 单线程核心
       ffmpeg.js            @ffmpeg/ffmpeg 的 UMD 加载器（约 4 KB）
       814.ffmpeg.js        加载器的工作线程分块（约 3 KB，必须与上面同目录）
       ffmpeg-core.js       约 110 KB
-      ffmpeg-core.wasm     30.6 MB（转码核心）
+      ffmpeg-core.wasm.gz  9.8 MB（转码核心，gzip 存放，浏览器内解压后约 30.6 MB）
   _check/                 视觉核对截图（仅用于比对排版，上传前可删除，删了不影响功能）
 
 体积（实测）：
-  - 整个站点：33.28 MB / 50 个文件
+  - 整个站点：12.40 MB / 50 个文件（不含 _check/）
   - 首屏（打开页面就会下载）：约 231 KB / 14 个请求
   - 第一次用 PDF→DOCX：额外 +约 2.2 MB（pdf.js + worker + docx）
-  - 第一次音频转码：额外 +30.75 MB（ffmpeg 核心，只下一次，之后走缓存）
+  - 第一次音频转码：额外 +9.75 MB（ffmpeg 核心压缩包，只下一次，之后走缓存；
+    浏览器内解压后约占 30.6 MB 内存）
 
-为什么核心要懒加载：30 MB 不该压在首屏。页面打开时不加载任何 wasm，
+为什么核心要懒加载：9.75 MB 的压缩包也不该压在首屏。页面打开时不加载任何 wasm，
 只有点了「开始处理」且处理方式不是「拆出原格式」时才下载。
 
 
@@ -95,7 +97,7 @@ PDF 与音频转码会直接报错。
 停止服务：命令行里按 Ctrl + C。
 
 注意：本站用到的 wasm 核心较大，如果本地服务器不支持范围请求或缓存，
-首次转码会重新下载 30 MB，属于正常现象（不是 bug）。
+首次转码会重新下载 9.75 MB，属于正常现象（不是 bug）。
 
 
 四、上传到 Neocities
@@ -113,9 +115,11 @@ PDF 与音频转码会直接报错。
      （index.html 必须在根目录，子目录结构不能改）
   4) 以后更新：重新上传被改动的文件，同名会覆盖
 
-提示：vendor/ffmpeg/ffmpeg-core.wasm 单个就有 30.6 MB。如果网页上传器
-不接受这么大的文件，改用命令行工具上传（例如官方 Ruby CLI
-`neocities`，或 `neocities-cli`），或先上传其余文件、再单独上传这一个。
+提示：核心文件是 vendor/ffmpeg/ffmpeg-core.wasm.gz（9.75 MB，gzip 存放）。
+免费站的文件类型白名单里没有 .wasm；如果 .gz 也被拒，站内就没有核心，页面会
+自动改从 CDN 取同一份文件（状态栏会写明「CDN（jsDelivr）」），功能照样可用，
+只是第一次转码需要联网。想把核心留在站内，改用命令行工具上传（官方 Ruby CLI
+`neocities` 或 `neocities-cli`），或先传其余文件、再单独补这一个。
 
 
 五、上传到 GitHub Pages
@@ -128,9 +132,10 @@ PDF 与音频转码会直接报错。
   3) 保存后等 1～2 分钟，访问 https://你的用户名.github.io/仓库名/
   4) 站内所有路径都是相对路径，放在 /仓库名/ 这种子路径下也能正常工作
 
-注意：GitHub 对单文件有 100 MB 限制，30.6 MB 的 wasm 没问题；但仓库
-超过 1 GB 或单文件超过 50 MB 时会收到提醒，建议不要在仓库里保留多份
-无关的大文件。
+注意：核心压缩包 9.75 MB，直接用网页上传器拖进去就行（网页上传单文件上限
+25 MB），不需要命令行。GitHub 对单文件本身的上限是 100 MB，本站远低于它。
+同一份文件也放在 jsDelivr 上做兜底（见第七节「转码」），
+地址是仓库里的 vendor/ffmpeg/ffmpeg-core.wasm.gz。
 
 如果以后新增了以下划线开头的文件或目录，需要在根目录补一个空的
 .nojekyll 文件，否则 Jekyll 会忽略它们。当前版本不需要。
@@ -187,9 +192,18 @@ PDF 与音频转码会直接报错。
    - 核心是 @ffmpeg/core 0.12.x 的 **单线程** 构建，放在 vendor/ffmpeg/。
      多线程版依赖 SharedArrayBuffer，需要 COOP/COEP 响应头，Neocities 与
      GitHub Pages 都给不了，所以不能用。
-   - 加载方式：fetch 把 ffmpeg-core.js / ffmpeg-core.wasm 读成 ArrayBuffer，
-     再转成 blob: URL 交给 FFmpeg.load({ coreURL, wasmURL })。这样部署在
-     子目录或不同域名下都不会有路径问题，也不会去请求任何 CDN。
+   - 加载方式：fetch 把 ffmpeg-core.js 与 ffmpeg-core.wasm.gz 读成 ArrayBuffer，
+     压缩包用 DecompressionStream 在浏览器里解开（先看魔数，服务器自己压过的
+     就直接用），再各自转成 blob: URL 交给 FFmpeg.load({ coreURL, wasmURL })，
+     wasm 的 blob 类型固定是 application/wasm。这样部署在子目录或不同域名下
+     都不会有路径问题。
+   - 为什么压缩存放：裸 wasm 有 30.6 MB，超过 GitHub 网页上传的 25 MB 上限；
+     gzip 后 9.75 MB，能直接传上去，浏览器解压只多花约 0.1 秒。
+   - 回退：站内取不到核心（404，或解压后不到 20 MB）时，自动改用
+     https://cdn.jsdelivr.net/gh/Chujing-freeforit/Thunderous-Change@main/vendor/ffmpeg/
+     上的同一份文件（先试 .wasm.gz，再试裸 .wasm），走的还是同一条 blob URL 路径。
+     这次用的是站内还是 CDN，会显示在「转码核心已就绪（… · 站内 / CDN）」；
+     两个来源都失败时，错误提示会把两边的失败原因分别写出来，不静默跳过。
    - 命令：
        ogg： -i in.mp3 -vn -map_metadata 0 -c:a libvorbis -q:a <3|5|7|9> out.ogg
        mp3： -i in.flac -vn -map_metadata 0 -c:a libmp3lame -q:a 2 out.mp3
@@ -209,7 +223,7 @@ PDF 与音频转码会直接报错。
    - mp3(320k) → ogg q5：1 分 22 秒 → 1.7 秒
    - flac(15.4 MB) → mp3：1.6～1.8 秒，输出 1.9 MB
    - 与现成 ogg 对比：时长 232.5 秒 = 232.5 秒，波形相关系数 0.993
-   - 核心首次加载：30.75 MB，本机 0.26 秒；10 Mbps 宽带约 25 秒
+   - 核心首次加载：9.75 MB（解压后 30.6 MB），本机 0.3～0.4 秒；10 Mbps 宽带约 8 秒
 
 5) 已知限制
    - 手机/低配设备上转码慢 3～10 倍，且可能因内存不足失败
@@ -220,17 +234,19 @@ PDF 与音频转码会直接报错。
 
 八、浏览器要求
 ----------------------------------------------------------------
-  - Chrome / Edge 90+、Firefox 90+、Safari 15+（不支持 IE）
+  - Chrome / Edge 90+、Firefox 113+、Safari 16.4+（不支持 IE）
   - 需要 WebAssembly（音频转码）、Web Worker（PDF/ffmpeg）、
-    Blob / URL.createObjectURL（下载）、TextDecoder（GBK 识别）
+    Blob / URL.createObjectURL（下载）、TextDecoder（GBK 识别）、
+    DecompressionStream（解开站内的 ffmpeg-core.wasm.gz）
   - 手机可以正常打开和操作；但大文件（PDF、30 MB 以上的音频）在手机上
     更容易卡顿或失败，建议单个文件 50 MB 以内
 
 
 九、其它说明与已知限制
 ----------------------------------------------------------------
-  - 隐私：没有后端、没有统计脚本、没有第三方请求；文件只在当前标签页的
-    内存里处理，结果通过 Blob 下载
+  - 隐私：没有后端、没有统计脚本；站内能取到转码核心时不会发出任何第三方请求
+    （只有站内核心缺失、回退到 CDN 时才会去 jsDelivr 取那一份 wasm，状态栏会
+    写明「CDN（jsDelivr）」）。文件只在当前标签页的内存里处理，结果通过 Blob 下载
   - EPUB 输出是 EPUB 3（附带 toc.ncx 兼容老阅读器），mimetype 按规范
     作为第一个条目且不压缩
   - HTML → EPUB 引用的图片/CSS：与 HTML 同目录时请用「选择整个文件夹」；

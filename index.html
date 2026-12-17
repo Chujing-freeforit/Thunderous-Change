@@ -90,7 +90,7 @@
             <p class="mode-desc" id="audio-action-hint"></p>
 
             <div class="notice notice-warn" id="audio-core-note">
-              <p><b>首次转码要加载约 31 MB 核心</b>（<code>vendor/ffmpeg/</code> 自带，运行时不访问任何 CDN）。只拆 .ncm 不需要它，页面也不会提前加载。</p>
+              <p><b>首次转码要加载约 9.8 MB 核心</b>（<code>vendor/ffmpeg/</code> 自带的压缩体积，解压后约 31 MB，浏览器内完成）。站内文件取不到时会自动改用 CDN 上的同一份文件，界面上会写明这次是站内还是 CDN。只拆 .ncm 不需要它，页面也不会提前加载。</p>
               <p><b>速度预期：</b>单线程比桌面 ffmpeg 慢——本机实测 3 分 52 秒的歌转 ogg 约 4 秒，手机通常是 3–10 倍。核心只需加载一次，之后每次转码只花转码时间。</p>
             </div>
 
