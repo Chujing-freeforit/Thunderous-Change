@@ -7,36 +7,36 @@
   var MODES = {
     txt2epub: {
       accept: '.txt,.md,.text,text/plain',
-      acceptText: 'TXT / 纯文本',
+      acceptText: 'TXT',
       outExt: 'epub',
       meta: true,
-      desc: '把纯文本按「第 N 章 / Chapter N」等标题自动分章，识别 UTF-8、GBK、GB18030、UTF-16 编码，生成带目录的 EPUB。段落按行切分。'
+      desc: ''
     },
     html2epub: {
       accept: '.html,.htm,.xhtml',
-      acceptText: 'HTML 网页文件',
+      acceptText: 'HTML',
       outExt: 'epub',
       meta: true,
       folder: true,
-      desc: '把网页打包成 EPUB：<img> 引用的本地图片会内嵌进书里，<style>、站内 CSS 会一起写入，脚本、表单、iframe 会被移除。图片和 CSS 与 HTML 同目录时请用「选择整个文件夹」。'
+      desc: ''
     },
     epub2html: {
       accept: '.epub',
-      acceptText: 'EPUB 电子书',
+      acceptText: 'EPUB',
       outExt: 'html',
-      desc: '按书的阅读顺序把所有章节合并成一个 HTML 文件，图片转成 base64 内嵌，样式表内联，双击就能用浏览器看。'
+      desc: ''
     },
     epub2txt: {
       accept: '.epub',
-      acceptText: 'EPUB 电子书',
+      acceptText: 'EPUB',
       outExt: 'txt',
-      desc: '按阅读顺序抽出纯文本，章节标题会保留，输出统一为 UTF-8 编码的 .txt。'
+      desc: ''
     },
     pdf2docx: {
       accept: '.pdf,application/pdf',
       acceptText: 'PDF',
       outExt: 'docx',
-      desc: '只处理文字型 PDF：抽取 PDF 自带的文字层，重排成 Word 文档。扫描件（整页是图片）抽不到文字，本站不做 OCR。转换较慢，耐心等待进度条。'
+      desc: ''
     }
   };
 
