@@ -17,7 +17,7 @@
     'body {',
     '  font-family: serif;',
     '  line-height: 1.75;',
-    '  padding: 0.6em 0.9em 2em;',
+    '  padding: 0.6em 0.35em 2em;',
     '  word-wrap: break-word;',
     '  overflow-wrap: break-word;',
     '}',
@@ -39,6 +39,63 @@
     '.toc-list { list-style: none; padding-left: 0; }',
     '.toc-list li { margin: 0.4em 0; }'
   ].join('\n');
+
+  /* 正文留白归一化：源页面（论坛、作品站、博客……）的正文常包着好几层 div，
+     每层都带左右 padding/margin，搬进 epub 后会一层层向内缩，正文被挤窄。
+     这里把正文内部所有盒子的左右内/外边距统一归零，左右留白只保留 body 那一层
+     （BASE_CSS 里的 0.35em）；表格单元格和引用块单独给回很小的值，保证可读可分辨。
+     规则按元素生效，不依赖任何站点的类名/ID，对任意输入 html 都成立。 */
+  var NORMALIZE_CSS = [
+    'body { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0.35em !important; padding-right: 0.35em !important; }',
+    'body * { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }',
+    'body td, body th { padding-left: 0.5em !important; padding-right: 0.5em !important; }',
+    'body blockquote { margin-left: 0.8em !important; margin-right: 0.8em !important; }'
+  ].join('\n');
+
+  /* 匹配 margin / padding 及其单边写法（top/right/bottom/left） */
+  var BOX_DECL_RE = /(\b(?:margin|padding)(?:-(?:top|right|bottom|left))?)\s*:\s*([^;{}]*)/gi;
+
+  /* 把一段 CSS（或内联 style）里的横向 margin/padding 归零，纵向与其它声明原样保留。
+     不靠删内容实现，所以文本、图片、表格、链接、锚点都不受影响。 */
+  function zeroHorizontalBox(text) {
+    return String(text == null ? '' : text).replace(BOX_DECL_RE, function (all, prop, value) {
+      var raw = String(value).trim();
+      var bang = /!\s*important\s*$/i.exec(raw);
+      var important = bang ? ' !important' : '';
+      if (bang) raw = raw.slice(0, bang.index).trim();
+      if (!raw) return all;
+      if (/[(),]/.test(raw)) return all;              // calc()/var()/函数值不动，避免改坏
+
+      var side = (/-(top|right|bottom|left)$/i.exec(prop) || [])[1];
+      if (side) {
+        if (!/^(left|right)$/i.test(side)) return all; // 上下边距保持原样
+        var outSide = prop + ': 0' + important;
+        return outSide === all ? all : outSide;
+      }
+
+      // 简写：按 CSS 规则展开成上/右/下/左，再把左右置 0
+      var p = raw.split(/\s+/);
+      if (p.length > 4) return all;
+      var top = p[0];
+      var right = p.length > 1 ? p[1] : p[0];
+      var bottom = p.length > 2 ? p[2] : p[0];
+      var left = p.length > 3 ? p[3] : right;
+      if (/^0(?:[a-z%]+)?$/i.test(right) && /^0(?:[a-z%]+)?$/i.test(left)) return all; // 本来就归零，不动
+      return prop + ': ' + [top, '0', bottom, '0'].join(' ') + important;
+    });
+  }
+
+  /* 正文元素的内联 style 同样处理（有的页面把 padding 直接写在 div 上） */
+  function normalizeInlineBoxes(root) {
+    if (!root || !root.querySelectorAll) return;
+    var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('[style]')));
+    list.forEach(function (el) {
+      if (!el.getAttribute || !el.hasAttribute('style')) return;
+      var before = el.getAttribute('style') || '';
+      var after = zeroHorizontalBox(before);
+      if (after !== before) el.setAttribute('style', after);
+    });
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -86,6 +143,8 @@
         if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
       });
     });
+    // 内联的左右 padding/margin 一并归零（与 style.css 里的归一化规则配合）
+    normalizeInlineBoxes(doc.body);
 
     // 2) 收集 CSS：<style> 内容 + <link rel=stylesheet> 指向的本地文件
     var cssParts = [];
@@ -152,7 +211,7 @@
     }
 
     var bodyXml = serializeChildren(doc.body);
-    var cssText = cssParts.join('\n\n');
+    var cssText = zeroHorizontalBox(cssParts.join('\n\n'));
 
     // CSS 里的 data: 背景图也抽出去
     cssText = extractCssDataUris(cssText, registerImage);
@@ -217,7 +276,9 @@
       '</container>\n');
 
     var uid = 'urn:uuid:' + (global.Util ? Util.makeId() : 'id-' + Date.now());
-    var cssAll = BASE_CSS + (opts.cssText ? '\n\n/* ---- 原文档样式 ---- */\n' + opts.cssText : '');
+    var cssAll = BASE_CSS +
+      (opts.cssText ? '\n\n/* ---- 原文档样式 ---- */\n' + opts.cssText : '') +
+      '\n\n/* ---- 正文留白归一化（生成器自动追加，覆盖多层包装盒的左右 padding/margin）---- */\n' + NORMALIZE_CSS;
     zip.file('OEBPS/style.css', cssAll);
 
     var manifest = [
@@ -303,5 +364,5 @@
     return { blob: blob, warnings: warnings, chapters: chapters.length, images: (opts.images || []).length };
   }
 
-  global.EpubWriter = { build: build, prepareHtml: prepareHtml, esc: esc, BASE_CSS: BASE_CSS };
+  global.EpubWriter = { build: build, prepareHtml: prepareHtml, esc: esc, BASE_CSS: BASE_CSS, NORMALIZE_CSS: NORMALIZE_CSS };
 })(window);
