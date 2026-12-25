@@ -94,6 +94,12 @@
 
   /* ---------------- 界面刷新 ---------------- */
 
+  /* EPUB 输出格式：以隐藏的 #opt-epub-version 为准（默认 EPUB 3），
+     可见的分段按钮只负责写回它的值并派发 change，开关方式与音乐板块的处理方式一致 */
+  function epubVersion() {
+    return (el.optEpubVersion && String(el.optEpubVersion.value) === '2') ? '2' : '3';
+  }
+
   function setMode(mode) {
     state.mode = mode;
     U.$$('#mode-list .mode').forEach(function (b) {
@@ -281,16 +287,18 @@
 
     var chapters = splitChapters(text);
     report('已识别编码 ' + decoded.encoding + '，分章 ' + chapters.length + ' 节');
+    var version = epubVersion();
     var built = await window.EpubWriter.build({
       title: el.optTitle.value.trim() || U.baseName(file.name),
       author: el.optAuthor.value.trim(),
+      version: version,
       chapters: chapters.map(function (c, i) {
         return {
           title: c.title || ('第 ' + (i + 1) + ' 节'),
           html: '<h1>' + U.escapeHtml(c.title || ('第 ' + (i + 1) + ' 节')) + '</h1>\n' + textToHtml(c.body)
         };
       }),
-      warnings: ['编码：' + decoded.encoding, '共 ' + chapters.length + ' 节'],
+      warnings: ['编码：' + decoded.encoding, '共 ' + chapters.length + ' 节', '格式：EPUB ' + version],
       onProgress: function (p) { report(null, p); }
     });
     return built;
@@ -330,13 +338,15 @@
     var bookTitle = el.optTitle.value.trim() || guessed;
 
     report('内嵌图片 ' + prepared.images.length + ' 张、样式 ' + (prepared.cssText ? '有' : '无'));
+    var version = epubVersion();
     var built = await window.EpubWriter.build({
       title: bookTitle,
       author: el.optAuthor.value.trim(),
+      version: version,
       chapters: [{ title: bookTitle, html: prepared.bodyXml }],
       images: prepared.images,
       cssText: prepared.cssText,
-      warnings: prepared.warnings,
+      warnings: prepared.warnings.concat(['格式：EPUB ' + version]),
       onProgress: function (p) { report(null, p); }
     });
     return built;
@@ -455,6 +465,7 @@
     el.optEpubMeta = U.$('#opt-epub-meta');
     el.optTitle = U.$('#opt-title');
     el.optAuthor = U.$('#opt-author');
+    el.optEpubVersion = U.$('#opt-epub-version');
     el.btnStart = U.$('#btn-start');
     el.btnClear = U.$('#btn-clear');
     el.btnZip = U.$('#btn-zip');
@@ -484,6 +495,21 @@
         renderResults();
         refreshDropzone();
         setMode(btn.getAttribute('data-mode'));
+      });
+    });
+
+    // EPUB 版本切换：按钮写回隐藏下拉框的值（原有 id 保留）
+    U.$$('#opt-epub-ver .ver-opt').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.busy) return;
+        var ver = btn.getAttribute('data-epub-version') === '2' ? '2' : '3';
+        if (el.optEpubVersion) {
+          el.optEpubVersion.value = ver;
+          el.optEpubVersion.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        U.$$('#opt-epub-ver .ver-opt').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-epub-version') === ver));
+        });
       });
     });
 

@@ -1,7 +1,8 @@
-/* EPUB 生成器（EPUB 3 + 兼容 ncx）
+/* EPUB 生成器（EPUB 3 / EPUB 2）
    用法：
      const { blob, warnings } = await EpubWriter.build({
        title, author, language: 'zh-CN',
+       version: '3',                  // '3'（默认，OPF 3.0 + nav.xhtml + ncx）或 '2'（OPF 2.0 + 仅 ncx）
        chapters: [{ title, html }],   // html 里可以是 data: 图片，也可以直接是普通标签
        cssText,                       // 额外 CSS（会与内置样式合并）
        onProgress(ratio)
@@ -11,6 +12,7 @@
   'use strict';
 
   var XHTML_NS = 'http://www.w3.org/1999/xhtml';
+  var XHTML11_DOCTYPE = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">';
 
   var BASE_CSS = [
     'html, body { margin: 0; padding: 0; }',
@@ -228,11 +230,18 @@
     });
   }
 
+  /* 章节/目录页的 XHTML 外壳。
+     version '3' 保持原来的 HTML5 写法（含 epub 命名空间）；
+     version '2' 换成 XHTML 1.1 声明（OPF 2.0 的内容文档规范），正文部分逐字节不变。 */
   function xhtmlPage(opts) {
+    var isV2 = String(opts.version) === '2';
     return '<?xml version="1.0" encoding="utf-8"?>\n' +
-      '<!DOCTYPE html>\n' +
-      '<html xmlns="' + XHTML_NS + '" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="' + esc(opts.lang) + '" lang="' + esc(opts.lang) + '">\n' +
-      '<head>\n<meta charset="utf-8"/>\n<title>' + esc(opts.title) + '</title>\n' +
+      (isV2 ? XHTML11_DOCTYPE : '<!DOCTYPE html>') + '\n' +
+      '<html xmlns="' + XHTML_NS + '"' + (isV2 ? '' : ' xmlns:epub="http://www.idpf.org/2007/ops"') +
+      ' xml:lang="' + esc(opts.lang) + '" lang="' + esc(opts.lang) + '">\n' +
+      '<head>\n' +
+      (isV2 ? '<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>\n' : '<meta charset="utf-8"/>\n') +
+      '<title>' + esc(opts.title) + '</title>\n' +
       (opts.cssHref ? '<link rel="stylesheet" type="text/css" href="' + esc(opts.cssHref) + '"/>\n' : '') +
       '</head>\n<body>\n' + (opts.body || '') + '\n</body>\n</html>\n';
   }
@@ -259,6 +268,8 @@
     var title = (opts.title || '未命名').trim() || '未命名';
     var author = (opts.author || '').trim();
     var lang = opts.language || 'zh-CN';
+    var version = String(opts.version) === '2' ? '2' : '3';
+    var isV2 = version === '2';
     var warnings = (opts.warnings || []).slice();
     var chapters = (opts.chapters || []).filter(function (c) { return c && (c.html || '').trim(); });
     if (!chapters.length) throw new Error('没有可写入的正文内容');
@@ -281,11 +292,11 @@
       '\n\n/* ---- 正文留白归一化（生成器自动追加，覆盖多层包装盒的左右 padding/margin）---- */\n' + NORMALIZE_CSS;
     zip.file('OEBPS/style.css', cssAll);
 
-    var manifest = [
-      '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
-      '    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
-      '    <item id="css" href="style.css" media-type="text/css"/>'
-    ];
+    var manifest = [];
+    // EPUB 2 只有 ncx 目录，manifest 里不能出现 nav.xhtml，也不能带 properties 属性
+    if (!isV2) manifest.push('    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
+    manifest.push('    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>');
+    manifest.push('    <item id="css" href="style.css" media-type="text/css"/>');
     var spine = [];
     var navItems = [];
 
@@ -293,11 +304,11 @@
       var ch = chapters[i];
       var chTitle = (ch.title || ('第 ' + (i + 1) + ' 节')).trim();
       var file = 'text/chapter-' + (i + 1) + '.xhtml';
-      var xhtml = xhtmlPage({ lang: lang, title: chTitle, cssHref: '../style.css', body: ch.html });
+      var xhtml = xhtmlPage({ lang: lang, title: chTitle, cssHref: '../style.css', body: ch.html, version: version });
       var v = validateXhtml(xhtml);
       if (!v.ok) {
         warnings.push('章节「' + chTitle + '」的 HTML 不严格符合 XHTML，已降级为纯文本：' + v.detail);
-        xhtml = xhtmlPage({ lang: lang, title: chTitle, cssHref: '../style.css', body: '<h1>' + esc(chTitle) + '</h1><pre>' + esc(ch.html.replace(/<[^>]*>/g, '')) + '</pre>' });
+        xhtml = xhtmlPage({ lang: lang, title: chTitle, cssHref: '../style.css', body: '<h1>' + esc(chTitle) + '</h1><pre>' + esc(ch.html.replace(/<[^>]*>/g, '')) + '</pre>', version: version });
       }
       zip.file('OEBPS/' + file, xhtml);
       manifest.push('    <item id="ch' + (i + 1) + '" href="' + file + '" media-type="application/xhtml+xml"/>');
@@ -312,14 +323,16 @@
       manifest.push('    <item id="img' + (idx + 1) + '" href="' + img.name + '" media-type="' + img.mime + '"/>');
     });
 
-    // 目录页
-    var navXhtml = xhtmlPage({
-      lang: lang, title: '目录', cssHref: 'style.css',
-      body: '<nav epub:type="toc" id="toc"><h1>目录</h1><ul class="toc-list">\n' + navItems.join('\n') + '\n</ul></nav>'
-    });
-    zip.file('OEBPS/nav.xhtml', navXhtml);
+    // 目录页（只有 EPUB 3 才生成 nav.xhtml）
+    if (!isV2) {
+      var navXhtml = xhtmlPage({
+        lang: lang, title: '目录', cssHref: 'style.css', version: version,
+        body: '<nav epub:type="toc" id="toc"><h1>目录</h1><ul class="toc-list">\n' + navItems.join('\n') + '\n</ul></nav>'
+      });
+      zip.file('OEBPS/nav.xhtml', navXhtml);
+    }
 
-    // NCX（老阅读器兼容）
+    // NCX（EPUB 2 的唯一目录；EPUB 3 里也保留，兼容老阅读器）
     var ncxPoints = chapters.map(function (ch, i) {
       var chTitle = (ch.title || ('第 ' + (i + 1) + ' 节'));
       return '    <navPoint id="np' + (i + 1) + '" playOrder="' + (i + 1) + '">\n' +
@@ -340,20 +353,39 @@
       '  <navMap>\n' + ncxPoints + '\n  </navMap>\n' +
       '</ncx>\n');
 
-    var opf =
-      '<?xml version="1.0" encoding="utf-8"?>\n' +
-      '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="' + esc(lang) + '">\n' +
-      '  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n' +
-      '    <dc:identifier id="bookid">' + esc(uid) + '</dc:identifier>\n' +
-      '    <dc:title>' + esc(title) + '</dc:title>\n' +
-      (author ? '    <dc:creator>' + esc(author) + '</dc:creator>\n' : '') +
-      '    <dc:language>' + esc(lang) + '</dc:language>\n' +
-      '    <meta property="dcterms:modified">' + isoNow() + '</meta>\n' +
-      '    <meta name="generator" content="Local Web Toolbox"/>\n' +
-      '  </metadata>\n' +
-      '  <manifest>\n' + manifest.join('\n') + '\n  </manifest>\n' +
-      '  <spine toc="ncx">\n' + spine.join('\n') + '\n  </spine>\n' +
-      '</package>\n';
+    var opf;
+    if (isV2) {
+      // OPF 2.0：package 声明 2.0，没有 dcterms:modified（EPUB 3 专属），
+      // 其它元数据按 OPF 2 的写法（creator 用 opf:role，generator 用 name/content）
+      opf =
+        '<?xml version="1.0" encoding="utf-8"?>\n' +
+        '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">\n' +
+        '  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">\n' +
+        '    <dc:identifier id="bookid">' + esc(uid) + '</dc:identifier>\n' +
+        '    <dc:title>' + esc(title) + '</dc:title>\n' +
+        (author ? '    <dc:creator opf:role="aut">' + esc(author) + '</dc:creator>\n' : '') +
+        '    <dc:language>' + esc(lang) + '</dc:language>\n' +
+        '    <meta name="generator" content="Local Web Toolbox"/>\n' +
+        '  </metadata>\n' +
+        '  <manifest>\n' + manifest.join('\n') + '\n  </manifest>\n' +
+        '  <spine toc="ncx">\n' + spine.join('\n') + '\n  </spine>\n' +
+        '</package>\n';
+    } else {
+      opf =
+        '<?xml version="1.0" encoding="utf-8"?>\n' +
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="' + esc(lang) + '">\n' +
+        '  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n' +
+        '    <dc:identifier id="bookid">' + esc(uid) + '</dc:identifier>\n' +
+        '    <dc:title>' + esc(title) + '</dc:title>\n' +
+        (author ? '    <dc:creator>' + esc(author) + '</dc:creator>\n' : '') +
+        '    <dc:language>' + esc(lang) + '</dc:language>\n' +
+        '    <meta property="dcterms:modified">' + isoNow() + '</meta>\n' +
+        '    <meta name="generator" content="Local Web Toolbox"/>\n' +
+        '  </metadata>\n' +
+        '  <manifest>\n' + manifest.join('\n') + '\n  </manifest>\n' +
+        '  <spine toc="ncx">\n' + spine.join('\n') + '\n  </spine>\n' +
+        '</package>\n';
+    }
     zip.file('OEBPS/content.opf', opf);
 
     var blob = await zip.generateAsync(
@@ -361,7 +393,7 @@
       function (meta) { if (opts.onProgress) opts.onProgress(0.9 + meta.percent / 1000); }
     );
 
-    return { blob: blob, warnings: warnings, chapters: chapters.length, images: (opts.images || []).length };
+    return { blob: blob, warnings: warnings, version: version, chapters: chapters.length, images: (opts.images || []).length };
   }
 
   global.EpubWriter = { build: build, prepareHtml: prepareHtml, esc: esc, BASE_CSS: BASE_CSS, NORMALIZE_CSS: NORMALIZE_CSS };
