@@ -247,8 +247,11 @@ PDF 与音频转码会直接报错。
   - 隐私：没有后端、没有统计脚本；站内能取到转码核心时不会发出任何第三方请求
     （只有站内核心缺失、回退到 CDN 时才会去 jsDelivr 取那一份 wasm，状态栏会
     写明「CDN（jsDelivr）」）。文件只在当前标签页的内存里处理，结果通过 Blob 下载
-  - EPUB 输出是 EPUB 3（附带 toc.ncx 兼容老阅读器），mimetype 按规范
-    作为第一个条目且不压缩
+  - EPUB 输出可选 EPUB 3（默认）或 EPUB 2：
+      EPUB 3 = OPF 3.0 + nav.xhtml，另附 toc.ncx 兼容老阅读器
+      EPUB 2 = OPF 2.0，只用 toc.ncx 做目录、不生成 nav.xhtml，
+               章节文件用 XHTML 1.1 声明（正文内容与 EPUB 3 版逐字节相同）
+    两种版本的正文、样式一致，mimetype 都按规范作为第一个条目且不压缩
   - HTML → EPUB 引用的图片/CSS：与 HTML 同目录时请用「选择整个文件夹」；
     只选单个 HTML 时按文件名匹配，深层子目录可能找不到，页面会提示
     「找不到图片，已移除」而不是整体失败

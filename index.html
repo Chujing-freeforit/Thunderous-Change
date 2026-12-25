@@ -173,6 +173,21 @@
             <span>作者（可选）</span>
             <input type="text" id="opt-author" placeholder="留空则不写入作者">
           </label>
+          <div class="opt-ver" id="opt-epub-ver-wrap">
+            <span>EPUB 版本</span>
+            <div class="ver-switch" id="opt-epub-ver" role="group" aria-label="EPUB 版本">
+              <button class="ver-opt" type="button" data-epub-version="3" aria-pressed="true" title="EPUB 3：OPF 3.0 + nav.xhtml + toc.ncx（默认）">EPUB 3</button>
+              <button class="ver-opt" type="button" data-epub-version="2" aria-pressed="false" title="EPUB 2：OPF 2.0，只用 toc.ncx 做目录">EPUB 2</button>
+            </div>
+            <!-- 原始下拉框：js/app.js 依赖 #opt-epub-version 读取取值与监听 change，
+                 这里只做视觉隐藏（hidden），不删节点；上面两个按钮的点击会写回它的值并派发 change。 -->
+            <div class="native-select" hidden>
+              <select id="opt-epub-version" tabindex="-1" aria-hidden="true">
+                <option value="3" selected>EPUB 3</option>
+                <option value="2">EPUB 2</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入文件">
