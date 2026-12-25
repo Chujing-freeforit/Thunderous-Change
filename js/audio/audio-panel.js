@@ -351,6 +351,15 @@
 
   /* ---------------- 事件 ---------------- */
 
+  /* 格式卡片与 #audio-action 的同步：卡片的 data-action 写回原来的 select，
+     再派发 change，复用下面既有的取值 / 显示逻辑，不另写一套状态。 */
+  function syncActionCards() {
+    if (!el.actionCards) return;
+    el.actionCards.forEach(function (card) {
+      card.setAttribute('aria-pressed', String(card.getAttribute('data-action') === el.action.value));
+    });
+  }
+
   async function bind() {
     el.action = U.$('#audio-action');
     el.qualityWrap = U.$('#audio-quality-wrap');
@@ -371,18 +380,31 @@
     el.coreStatus = U.$('#a-core-status');
     el.bigNote = U.$('#a-big-note');
     el.results = U.$('#a-results');
+    el.actionCards = U.$$('#a-mode-list .mode');
     if (!el.dropzone) return;
 
     el.action.addEventListener('change', function () {
       state.action = el.action.value;
       el.qualityWrap.hidden = state.action !== 'ogg';
       el.actionHint.textContent = ACTION_HINT[state.action] || '';
+      syncActionCards();
     });
     el.quality.addEventListener('change', function () { state.quality = el.quality.value; });
     state.action = el.action.value;
     state.quality = el.quality.value;
     el.qualityWrap.hidden = state.action !== 'ogg';
     el.actionHint.textContent = ACTION_HINT[state.action] || '';
+    syncActionCards();
+
+    el.actionCards.forEach(function (card) {
+      card.addEventListener('click', function () {
+        if (state.busy) return;
+        var v = card.getAttribute('data-action');
+        if (!v || el.action.value === v) return;
+        el.action.value = v;
+        el.action.dispatchEvent(new Event('change'));
+      });
+    });
 
     el.dropzone.addEventListener('click', function () { el.fileInput.click(); });
     el.dropzone.addEventListener('keydown', function (e) {

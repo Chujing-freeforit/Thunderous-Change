@@ -14,11 +14,13 @@
 <div class="sheet">
 
   <header class="mast">
-    <h1>鲨鱼小ai工具</h1>
-
-    <div class="stand">
-      <p>本站所有工具均借助ai生成，仅为自用及与朋友分享。所有文件不会留存在网页上，刷新即删除。目前有音乐相关转换及电子书相关转换。</p>
-      <p class="tiny">单文件上限 200 MB</p>
+    <div class="mast-main">
+      <h1>鲨鱼小ai工具</h1>
+      <p class="tagline">音乐与电子书转换，全部在当前浏览器里跑完，文件不上传、不留存。</p>
+    </div>
+    <div class="mast-side">
+      <p>工具由 AI 生成，仅供自用与朋友分享。</p>
+      <p class="tiny">单文件上限 200 MB · 无后端 · 无统计脚本</p>
     </div>
   </header>
 
@@ -43,161 +45,170 @@
 
     <!-- ======================= 01 音乐 ======================= -->
     <section id="panel-music" class="panel" role="tabpanel" aria-labelledby="tab-music" hidden>
-      <div class="sec">
-        <div class="sec-index" aria-hidden="true">01<span>Music</span></div>
-        <div class="sec-body">
-          <div class="sec-head">
-            <h2 class="panel-title">音乐</h2>
-            <p class="kicker">ncm / mp3 / flac → ogg / mp3</p>
-          </div>
+      <div class="sec-head">
+        <h2 class="panel-title">音乐</h2>
+        <p class="kicker">ncm / mp3 / flac → ogg / mp3</p>
+      </div>
 
-          <div class="card">
-            <div class="options audio-options">
-              <label>
-                <span>处理方式</span>
-                <select id="audio-action">
-                  <option value="keep">ncm → mp3 / flac</option>
-                  <option value="ogg">→ ogg</option>
-                  <option value="mp3">→ mp3</option>
-                </select>
-              </label>
-              <label id="audio-quality-wrap" hidden>
-                <span>OGG 质量档位</span>
-                <select id="audio-quality">
-                  <option value="standard">标准 ≈112 kbps</option>
-                  <option value="high" selected>较高 ≈160 kbps</option>
-                  <option value="higher">高 ≈224 kbps</option>
-                  <option value="max">极高 ≈320 kbps</option>
-                </select>
-              </label>
-            </div>
-            <p class="mode-desc" id="audio-action-hint"></p>
-
-            <div class="dropzone" id="a-dropzone" tabindex="0" role="button" aria-label="选择或拖入音频文件">
-              <div class="dz-icon" aria-hidden="true">＋</div>
-              <div class="dz-copy">
-                <div class="dz-main" id="a-dz-main">把音频文件或文件夹拖到这里，或点击选择</div>
-                <div class="dz-sub" id="a-dz-sub">支持 .ncm / .mp3 / .flac / .ogg，可多选</div>
-              </div>
-              <span class="dz-cta" aria-hidden="true">选择文件</span>
-              <input type="file" id="a-file-input" multiple hidden accept=".ncm,.mp3,.flac,.ogg">
-            </div>
-            <div class="folder-row" id="a-folder-row">
-              <button class="btn btn-ghost" id="a-btn-folder" type="button">选择整个文件夹</button>
-              <input type="file" id="a-folder-input" webkitdirectory directory multiple hidden>
-            </div>
-
-            <div class="notice notice-warn" id="a-big-note" hidden></div>
-
-            <div class="actions">
-              <button class="btn btn-primary" id="a-btn-start" type="button" disabled>开始处理</button>
-              <button class="btn btn-ghost" id="a-btn-clear" type="button" disabled>清空列表</button>
-              <button class="btn btn-primary" id="a-btn-zip" type="button" hidden>打包下载全部 (zip)</button>
-            </div>
-
-            <div class="core-status" id="a-core-status" hidden></div>
-
-            <div class="progress-wrap" id="a-progress-wrap" hidden>
-              <div class="progress"><div class="progress-bar" id="a-progress-bar"></div></div>
-              <div class="progress-text" id="a-progress-text"></div>
-            </div>
-
-            <div class="table">
-              <ul class="results" id="a-results"></ul>
-              <div class="thead" aria-hidden="true"><span>状态</span><span>文件 / 输出</span></div>
-            </div>
-          </div>
-
-          <div class="no">
-            <div class="lab">不支持</div>
-            <p>因技术条件限制</p>
-          </div>
+      <div class="card">
+        <p class="field-label" id="a-mode-label">处理方式</p>
+        <div class="mode-grid" id="a-mode-list" role="group" aria-labelledby="a-mode-label">
+          <button class="mode" type="button" data-action="keep" aria-pressed="true">
+            <span class="mode-title">原样 · 不转码</span>
+            <span class="mode-sub">ncm → mp3 / flac；mp3、flac 原样输出</span>
+          </button>
+          <button class="mode" type="button" data-action="ogg" aria-pressed="false">
+            <span class="mode-title">转 OGG</span>
+            <span class="mode-sub">ncm / mp3 / flac → ogg（Vorbis）</span>
+          </button>
+          <button class="mode" type="button" data-action="mp3" aria-pressed="false">
+            <span class="mode-title">转 MP3</span>
+            <span class="mode-sub">ncm / flac / ogg → mp3（LAME）</span>
+          </button>
         </div>
+        <p class="mode-desc" id="audio-action-hint"></p>
+
+        <!-- 原始下拉框：js/audio/audio-panel.js 依赖 #audio-action 读取取值与监听 change，
+             这里只做视觉隐藏（hidden），不删节点；上面卡片的点击会写回它的值并派发 change。 -->
+        <div class="native-select" hidden>
+          <select id="audio-action" tabindex="-1" aria-hidden="true">
+            <option value="keep">ncm → mp3 / flac</option>
+            <option value="ogg">→ ogg</option>
+            <option value="mp3">→ mp3</option>
+          </select>
+        </div>
+
+        <div class="options">
+          <label id="audio-quality-wrap" hidden>
+            <span>OGG 质量档位</span>
+            <select id="audio-quality">
+              <option value="standard">标准 ≈112 kbps</option>
+              <option value="high" selected>较高 ≈160 kbps</option>
+              <option value="higher">高 ≈224 kbps</option>
+              <option value="max">极高 ≈320 kbps</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="dropzone" id="a-dropzone" tabindex="0" role="button" aria-label="选择或拖入音频文件">
+          <div class="dz-icon" aria-hidden="true">＋</div>
+          <div class="dz-copy">
+            <div class="dz-main" id="a-dz-main">把音频文件或文件夹拖到这里，或点击选择</div>
+            <div class="dz-sub" id="a-dz-sub">支持 .ncm / .mp3 / .flac / .ogg，可多选</div>
+          </div>
+          <span class="dz-cta" aria-hidden="true">选择文件</span>
+          <input type="file" id="a-file-input" multiple hidden accept=".ncm,.mp3,.flac,.ogg">
+        </div>
+        <div class="folder-row" id="a-folder-row">
+          <button class="btn" id="a-btn-folder" type="button">选择整个文件夹</button>
+          <input type="file" id="a-folder-input" webkitdirectory directory multiple hidden>
+        </div>
+
+        <div class="notice notice-warn" id="a-big-note" hidden></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="a-btn-start" type="button" disabled>开始处理</button>
+          <button class="btn" id="a-btn-clear" type="button" disabled>清空列表</button>
+          <button class="btn btn-primary" id="a-btn-zip" type="button" hidden>打包下载全部 (zip)</button>
+        </div>
+
+        <div class="core-status" id="a-core-status" hidden></div>
+
+        <div class="progress-wrap" id="a-progress-wrap" hidden>
+          <div class="progress"><div class="progress-bar" id="a-progress-bar"></div></div>
+          <div class="progress-text" id="a-progress-text"></div>
+        </div>
+
+        <div class="table">
+          <ul class="results" id="a-results"></ul>
+          <div class="thead" aria-hidden="true"><span>文件 / 输出</span><span>状态</span></div>
+        </div>
+      </div>
+
+      <div class="no">
+        <div class="lab">不支持</div>
+        <p>MOBI / AZW3 与扫描件 OCR 因技术条件限制不做；音频单文件上限 200 MB。</p>
       </div>
     </section>
 
     <!-- ======================= 02 电子书 ======================= -->
     <section id="panel-books" class="panel" role="tabpanel" aria-labelledby="tab-books">
-      <div class="sec">
-        <div class="sec-index" aria-hidden="true">02<span>Ebook</span></div>
-        <div class="sec-body">
-          <div class="sec-head">
-            <h2 class="panel-title">电子书</h2>
-            <p class="kicker">txt / html → epub · epub → html / txt · pdf → docx</p>
-          </div>
+      <div class="sec-head">
+        <h2 class="panel-title">电子书</h2>
+        <p class="kicker">txt / html → epub · epub → html / txt · pdf → docx</p>
+      </div>
 
-          <div class="card">
-            <div class="mode-grid" id="mode-list">
-              <button class="mode" data-mode="txt2epub" aria-pressed="true">
-                <span class="mode-title">TXT → EPUB</span>
-                <span class="mode-sub">txt / md → epub</span>
-              </button>
-              <button class="mode" data-mode="html2epub" aria-pressed="false">
-                <span class="mode-title">HTML → EPUB</span>
-                <span class="mode-sub">html → epub</span>
-              </button>
-              <button class="mode" data-mode="epub2html" aria-pressed="false">
-                <span class="mode-title">EPUB → HTML</span>
-                <span class="mode-sub">epub → html</span>
-              </button>
-              <button class="mode" data-mode="epub2txt" aria-pressed="false">
-                <span class="mode-title">EPUB → TXT</span>
-                <span class="mode-sub">epub → txt</span>
-              </button>
-              <button class="mode" data-mode="pdf2docx" aria-pressed="false">
-                <span class="mode-title">PDF → DOCX</span>
-                <span class="mode-sub">pdf → docx</span>
-              </button>
-            </div>
-            <p class="mode-desc" id="mode-desc"></p>
-
-            <div class="options" id="opt-epub-meta">
-              <label>
-                <span>书名（可选）</span>
-                <input type="text" id="opt-title" placeholder="留空则用文件名">
-              </label>
-              <label>
-                <span>作者（可选）</span>
-                <input type="text" id="opt-author" placeholder="留空则不写入作者">
-              </label>
-            </div>
-
-            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入文件">
-              <div class="dz-icon" aria-hidden="true">＋</div>
-              <div class="dz-copy">
-                <div class="dz-main" id="dz-main">把文件拖到这里，或点击选择</div>
-                <div class="dz-sub" id="dz-sub">支持多选</div>
-              </div>
-              <span class="dz-cta" aria-hidden="true">选择文件</span>
-              <input type="file" id="file-input" multiple hidden>
-            </div>
-            <div class="folder-row" id="folder-row">
-              <button class="btn btn-ghost" id="btn-folder" type="button">选择整个文件夹</button>
-              <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
-            </div>
-
-            <div class="actions">
-              <button class="btn btn-primary" id="btn-start" type="button" disabled>开始转换</button>
-              <button class="btn btn-ghost" id="btn-clear" type="button" disabled>清空列表</button>
-              <button class="btn btn-primary" id="btn-zip" type="button" hidden>打包下载全部 (zip)</button>
-            </div>
-
-            <div class="progress-wrap" id="progress-wrap" hidden>
-              <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
-              <div class="progress-text" id="progress-text"></div>
-            </div>
-
-            <div class="table">
-              <ul class="results" id="results"></ul>
-              <div class="thead" aria-hidden="true"><span>状态</span><span>文件 / 输出</span></div>
-            </div>
-          </div>
-
-          <div class="no">
-            <div class="lab">不支持</div>
-            <p>因技术条件限制</p>
-          </div>
+      <div class="card">
+        <p class="field-label" id="mode-label">转换方式</p>
+        <div class="mode-grid" id="mode-list" role="group" aria-labelledby="mode-label">
+          <button class="mode" type="button" data-mode="txt2epub" aria-pressed="true">
+            <span class="mode-title">TXT → EPUB</span>
+            <span class="mode-sub">txt / md → epub</span>
+          </button>
+          <button class="mode" type="button" data-mode="html2epub" aria-pressed="false">
+            <span class="mode-title">HTML → EPUB</span>
+            <span class="mode-sub">html → epub</span>
+          </button>
+          <button class="mode" type="button" data-mode="epub2html" aria-pressed="false">
+            <span class="mode-title">EPUB → HTML</span>
+            <span class="mode-sub">epub → html</span>
+          </button>
+          <button class="mode" type="button" data-mode="epub2txt" aria-pressed="false">
+            <span class="mode-title">EPUB → TXT</span>
+            <span class="mode-sub">epub → txt</span>
+          </button>
+          <button class="mode" type="button" data-mode="pdf2docx" aria-pressed="false">
+            <span class="mode-title">PDF → DOCX</span>
+            <span class="mode-sub">pdf → docx</span>
+          </button>
         </div>
+        <p class="mode-desc" id="mode-desc"></p>
+
+        <div class="options" id="opt-epub-meta">
+          <label>
+            <span>书名（可选）</span>
+            <input type="text" id="opt-title" placeholder="留空则用文件名">
+          </label>
+          <label>
+            <span>作者（可选）</span>
+            <input type="text" id="opt-author" placeholder="留空则不写入作者">
+          </label>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入文件">
+          <div class="dz-icon" aria-hidden="true">＋</div>
+          <div class="dz-copy">
+            <div class="dz-main" id="dz-main">把文件拖到这里，或点击选择</div>
+            <div class="dz-sub" id="dz-sub">支持多选</div>
+          </div>
+          <span class="dz-cta" aria-hidden="true">选择文件</span>
+          <input type="file" id="file-input" multiple hidden>
+        </div>
+        <div class="folder-row" id="folder-row">
+          <button class="btn" id="btn-folder" type="button">选择整个文件夹</button>
+          <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-start" type="button" disabled>开始转换</button>
+          <button class="btn" id="btn-clear" type="button" disabled>清空列表</button>
+          <button class="btn btn-primary" id="btn-zip" type="button" hidden>打包下载全部 (zip)</button>
+        </div>
+
+        <div class="progress-wrap" id="progress-wrap" hidden>
+          <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+          <div class="progress-text" id="progress-text"></div>
+        </div>
+
+        <div class="table">
+          <ul class="results" id="results"></ul>
+          <div class="thead" aria-hidden="true"><span>文件 / 输出</span><span>状态</span></div>
+        </div>
+      </div>
+
+      <div class="no">
+        <div class="lab">不支持</div>
+        <p>MOBI / AZW3 与扫描件 OCR 因技术条件限制不做；文字型 PDF 只抽取自带文字层。</p>
       </div>
     </section>
 
