@@ -7,7 +7,9 @@
        cssText,                       // 额外 CSS（会与内置样式合并）
        onProgress(ratio)
      });
-   html 里的 data: 图片会被抽取成 OEBPS/images/*，并改写 src 为相对路径（EPUB 里用 data URI 不被推荐）。 */
+   html 里的 data: 图片会被抽取成 OEBPS/images/*，并改写 src 为相对路径（EPUB 里用 data URI 不被推荐）。
+   prepareHtml 另外返回 sections: [{ title, html }]，按源页面标题结构分好的章节，
+   直接当作 build() 的 chapters 传入即可得到多章节文件与对应的目录。 */
 (function (global) {
   'use strict';
 
@@ -125,6 +127,134 @@
     return out.join('');
   }
 
+  /* ---------------- 分章 ----------------
+     源页面（作品站、论坛、博客……）常把整本书写在一个 <body> 里，用若干标题
+     （h1~h6）分出前言/章节/后记。build() 一个 chapter 就是一个 xhtml，
+     所以这里先把 body 按标题切成若干段，每段带上自己的标题，交给 build() 生成
+     独立的章节文件；nav.xhtml 与 toc.ncx 的条目直接来自这些段，天然与正文一致。 */
+
+  function headingLevelOf(el) {
+    var m = /^h([1-6])$/i.exec((el && el.tagName) || '');
+    return m ? +m[1] : 0;
+  }
+
+  function headingLabel(el) {
+    return ((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function isUsableHeading(el) {
+    return headingLevelOf(el) > 0 && (headingLabel(el) !== '' || !!(el.querySelector && el.querySelector('img')));
+  }
+
+  /* 选出当作“章节标题”的标题层级：最浅的、且出现两次以上的那一级。
+     唯一的浅层标题（书名的 h1）不算章节，避免把整本书当成一章。
+     没有可用标题时返回 0，表示不分章、维持整篇一个文件。 */
+  function pickChapterLevel(body) {
+    var counts = {};
+    var levels = [];
+    Array.prototype.slice.call(body.querySelectorAll('h1, h2, h3, h4, h5, h6')).forEach(function (h) {
+      if (!isUsableHeading(h)) return;
+      if (h.closest && h.closest('table')) return;          // 表格里的标题不当作章节，免得把一张表撕成几段
+      var lv = headingLevelOf(h);
+      if (!counts[lv]) { counts[lv] = 0; levels.push(lv); }
+      counts[lv]++;
+    });
+    levels.sort(function (a, b) { return a - b; });
+    for (var i = 0; i < levels.length; i++) if (counts[levels[i]] >= 2) return levels[i];
+    return 0;
+  }
+
+  function hasContent(nodes) {
+    return nodes.some(function (it) {
+      var n = it.node;
+      if (n.nodeType === 3) return !!(n.nodeValue || '').trim();
+      return !!((n.textContent || '').trim() || (n.querySelector && n.querySelector('img')));
+    });
+  }
+
+  /* 按 level 级的标题把 body 切成段。
+     返回 [{ title, nodes: [{ node, path: [祖先元素...] }] }]：
+     正文里可能隔着一层包装盒（#chapters → div.meta + div.userstuff），
+     记下每个节点被切开时所在的祖先链，写 xhtml 时按它克隆包装层保证标签闭合。 */
+  function collectSections(body, level) {
+    var sections = [{ title: '', nodes: [] }];
+    var cur = 0;
+
+    function walk(parent, path) {
+      for (var i = 0; i < parent.childNodes.length; i++) {
+        var n = parent.childNodes[i];
+        if (n.nodeType === 8) continue;                                  // 注释不带进 epub
+        if (n.nodeType === 3) {
+          if (!(n.nodeValue || '').trim() && !sections[cur].nodes.length) continue; // 段首空白丢掉
+          sections[cur].nodes.push({ node: n, path: path });
+          continue;
+        }
+        if (n.nodeType !== 1) continue;
+        if (headingLevelOf(n) === level && isUsableHeading(n)) {
+          sections.push({ title: headingLabel(n), nodes: [{ node: n, path: path }] });
+          cur = sections.length - 1;
+          continue;
+        }
+        if (String(n.nodeName).toLowerCase() === 'table') {               // 表格整体保留，不在里面切
+          sections[cur].nodes.push({ node: n, path: path });
+          continue;
+        }
+        if (n.querySelector && n.querySelector('h' + level)) {           // 段内还藏着章节标题，继续下钻
+          walk(n, path.concat([n]));
+          continue;
+        }
+        sections[cur].nodes.push({ node: n, path: path });
+      }
+    }
+
+    walk(body, []);
+    return sections;
+  }
+
+  function openTagOf(el) {
+    var attrs = [];
+    Array.prototype.slice.call(el.attributes || []).forEach(function (a) {
+      attrs.push(a.name + '="' + esc(a.value) + '"');
+    });
+    return '<' + String(el.tagName).toLowerCase() + (attrs.length ? ' ' + attrs.join(' ') : '') + '>';
+  }
+
+  /* 把一段里的节点序列化成 XML；同一祖先链上相邻的节点共用一个克隆包装盒，
+     避免把一层 div 拆成好几个导致重复的 padding / margin。 */
+  function serializeSectionNodes(items, depth, ser) {
+    var out = [];
+    var i = 0;
+    while (i < items.length) {
+      var boxEl = items[i].path[depth];
+      if (!boxEl) {
+        out.push(ser.serializeToString(items[i].node));
+        i++;
+        continue;
+      }
+      var j = i;
+      while (j < items.length && items[j].path[depth] === boxEl) j++;
+      out.push(openTagOf(boxEl) + serializeSectionNodes(items.slice(i, j), depth + 1, ser) + '</' + String(boxEl.tagName).toLowerCase() + '>');
+      i = j;
+    }
+    return out.join('');
+  }
+
+  /* 章节标题之前的零散正文（真正的“开头”部分）单独成一段 */
+  function splitIntoSections(body) {
+    var level = pickChapterLevel(body);
+    if (!level) return null;
+    var ser = new XMLSerializer();
+    var out = [];
+    collectSections(body, level).forEach(function (s, i) {
+      if (i === 0 && !hasContent(s.nodes)) return;                        // 首个标题之前只有空白/装饰
+      out.push({
+        title: s.title || (i === 0 ? '开始' : ''),
+        html: serializeSectionNodes(s.nodes, 0, ser)
+      });
+    });
+    return out.length ? out : null;
+  }
+
   /* 从 HTML 源码里整理出可放进 EPUB 的正文、图片、CSS。
      resolveAsset(relPath) -> Promise<{mime, bytes}|null>，用来读取与 HTML 同目录的图片/样式表 */
   async function prepareHtml(htmlText, opts) {
@@ -218,7 +348,10 @@
     // CSS 里的 data: 背景图也抽出去
     cssText = extractCssDataUris(cssText, registerImage);
 
-    return { bodyXml: bodyXml, cssText: cssText, images: images, warnings: warnings, docTitle: (doc.title || '').trim() };
+    // 图片 src 已改写成相对路径，此时再按标题结构分章（没有可用标题时为 null）
+    var sections = splitIntoSections(doc.body);
+
+    return { bodyXml: bodyXml, sections: sections, cssText: cssText, images: images, warnings: warnings, docTitle: (doc.title || '').trim() };
   }
 
   function extractCssDataUris(cssText, registerImage) {

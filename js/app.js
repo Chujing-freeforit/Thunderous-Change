@@ -337,16 +337,21 @@
       U.baseName(file.name);
     var bookTitle = el.optTitle.value.trim() || guessed;
 
-    report('内嵌图片 ' + prepared.images.length + ' 张、样式 ' + (prepared.cssText ? '有' : '无'));
+    // 按源页面的标题结构分章；没有可用标题时仍按整篇一个文件输出
+    var chapters = (prepared.sections && prepared.sections.length)
+      ? prepared.sections
+      : [{ title: bookTitle, html: prepared.bodyXml }];
+
+    report('内嵌图片 ' + prepared.images.length + ' 张、样式 ' + (prepared.cssText ? '有' : '无') + '、分章 ' + chapters.length + ' 节');
     var version = epubVersion();
     var built = await window.EpubWriter.build({
       title: bookTitle,
       author: el.optAuthor.value.trim(),
       version: version,
-      chapters: [{ title: bookTitle, html: prepared.bodyXml }],
+      chapters: chapters,
       images: prepared.images,
       cssText: prepared.cssText,
-      warnings: prepared.warnings.concat(['格式：EPUB ' + version]),
+      warnings: prepared.warnings.concat(['格式：EPUB ' + version, '分章 ' + chapters.length + ' 节']),
       onProgress: function (p) { report(null, p); }
     });
     return built;
