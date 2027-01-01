@@ -1,27 +1,28 @@
 /* =================================================================
    在线工具站 · 统一界面样式
    - 一套风格贯穿「音乐」「电子书」两个面板
-   - 约束：不用渐变、不用 emoji 图标、圆角 ≤ 8px、不做大面积阴影、
-     不做 hover 放大
+   - 约束：不用渐变、不用 emoji 图标、全部直角（无 border-radius）、
+     不做大面积阴影、不做 hover 放大
+   - 色板：纯中性灰白 + 墨色，中性色 R=G=B，不带任何暖/棕偏色
    - 全部本地资源，不引用任何外部字体或 CDN
    ================================================================= */
 
 *, *::before, *::after { box-sizing: border-box; }
 
 :root {
-  --bg: #f7f7f5;
+  --bg: #f7f7f7;
   --surface: #ffffff;
-  --surface-quiet: #fbfbf9;
+  --surface-quiet: #fbfbfb;
   --ink: #1b1b1f;
   --ink-2: #55555c;
   --ink-3: #7b7b82;
-  --line: #e4e4e1;
-  --line-strong: #d2d2cd;
-  --wash: #f2f2ef;
+  --line: #e4e4e4;
+  --line-strong: #d2d2d2;
+  --wash: #f2f2f2;
   --ok: #2f6b45;
   --danger: #a33a2b;
-  --radius: 8px;
-  --radius-sm: 6px;
+  --radius: 0px;
+  --radius-sm: 0px;
   --sans: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
@@ -221,7 +222,7 @@ h1 {
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.mode:hover { background: var(--wash); border-color: #b9b9b4; }
+.mode:hover { background: var(--wash); border-color: #b9b9b9; }
 
 .mode-title { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
 .mode-sub { font-size: 11px; line-height: 1.5; color: var(--ink-3); }
@@ -291,7 +292,7 @@ h1 {
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.ver-opt:hover { background: var(--wash); border-color: #b9b9b4; }
+.ver-opt:hover { background: var(--wash); border-color: #b9b9b9; }
 .ver-opt[aria-pressed="true"],
 .ver-opt[aria-pressed="true"]:hover {
   background: var(--ink);
@@ -340,7 +341,7 @@ select {
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.dropzone:hover { background: var(--wash); border-color: #b9b9b4; }
+.dropzone:hover { background: var(--wash); border-color: #b9b9b9; }
 
 .dropzone .dz-icon { display: none; }
 .dz-copy { min-width: 0; }
@@ -383,7 +384,7 @@ select {
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.btn:hover { background: var(--wash); border-color: #b9b9b4; }
+.btn:hover { background: var(--wash); border-color: #b9b9b9; }
 
 .btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; }
 .btn-primary:hover { background: #000; border-color: #000; color: #fff; }
@@ -416,14 +417,14 @@ select {
 .notice p { margin: 0; }
 .notice p + p { margin-top: 6px; }
 .notice b { color: var(--ink); font-weight: 600; }
-.notice-warn { border-left-color: #b58a2f; }
+.notice-warn { border-left-color: var(--ink); }
 
 code {
   font-family: var(--mono);
   font-size: .92em;
   padding: 1px 5px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--wash);
 }
 
@@ -448,8 +449,8 @@ code {
 
 .progress {
   height: 5px;
-  border-radius: 3px;
-  background: #e8e8e4;
+  border-radius: 0;
+  background: #e8e8e8;
   overflow: hidden;
 }
 .progress-bar {
@@ -512,7 +513,7 @@ code {
 .r-err { color: var(--danger); }
 .r-warn { color: var(--ink-3); }
 
-.r-bar { margin-top: 10px; height: 4px; border-radius: 2px; background: #e4e4e0; overflow: hidden; }
+.r-bar { margin-top: 10px; height: 4px; border-radius: 0; background: #e4e4e4; overflow: hidden; }
 .r-bar i { display: block; height: 100%; background: var(--ink-2); }
 
 .r-side {
